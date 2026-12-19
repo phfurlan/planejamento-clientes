@@ -119,7 +119,8 @@
             U.linha(f('fi.fat', 'Faturamento mensal', { t: 'n', un: 'R$', ph: 'Ex.: 38.000,00' }), f('fi.cmv', 'CMV geral', { t: 'n', un: '%', ph: 'Vazio = calcula pelas fichas' }), f('fi.taxas', 'Taxas de cartão/app', { t: 'n', un: '% do fat.', ph: 'Ex.: 4' })) +
             U.lv('fi.fixos', 'Despesas fixas (aluguel, funcionários, energia, gás, etc.)') + f('fi.prolabore', 'Pró-labore do dono (retirada fixa)', { t: 'n', un: 'R$', cls: 'curto', ph: 'Ex.: 4.000,00' }) + U.out('fin') +
             '<h3>Fluxo de caixa simples do mês</h3>' + U.lv('fi.ent', 'Entradas do mês') + U.lv('fi.sai', 'Saídas do mês') + U.out('caixa')) +
-          U.bloco('4. Processos internos (checklists)', U.aviso('Marque o que já fazem. Itens “Não fazemos” viram ações no plano 5W2H.') + grupos + `<div class="barra-acao">${U.fn('gerarProc', '⚡ Gerar ações 5W2H dos itens “Não fazemos”', '', '')}</div>` + U.out('procRes'), false);
+          U.despesas(['Insumos e mercadorias (compras)', 'Funcionários (salários e encargos)', 'Aluguel', 'Energia', 'Gás', 'Taxas de cartão e aplicativos', 'Embalagens e descartáveis', 'Manutenção', 'Marketing', 'Limpeza e higiene', 'Contador e impostos', 'Desperdício e perdas', 'Outras']) +
+          U.bloco('5. Processos internos (checklists)', U.aviso('Marque o que já fazem. Itens “Não fazemos” viram ações no plano 5W2H.') + grupos + `<div class="barra-acao">${U.fn('gerarProc', '⚡ Gerar ações 5W2H dos itens “Não fazemos”', '', '')}</div>` + U.out('procRes'), false);
       },
       calc(S) {
         const F = S.fi, o = {}, meta = F.cmvMeta;
@@ -148,7 +149,7 @@
         o.caixa = `<p>Entradas: <b>${C.brl(ent)}</b> · Saídas: <b>${C.brl(sai)}</b></p><p class="destaque">Saldo do mês: ${C.brl(ent - sai)}</p>`;
         let n = 0, nao = 0; PROC.forEach((g, gi) => g[1].forEach((t, ii) => { const it = (F.proc || {})[gi + '_' + ii]; if (it && it.s === 'sim') n++; if (it && it.s === 'nao') nao++; }));
         o.procRes = `<b>${n}</b> processos em dia · <b>${nao}</b> “não fazemos”.`;
-        return Object.assign(o, U.totais(['fi.fixos', 'fi.ent', 'fi.sai']));
+        return Object.assign(o, U.totais(['fi.fixos', 'fi.ent', 'fi.sai']), U.despesasCalc(S, C.num(F.fat)));
       }
     },
 
@@ -163,7 +164,7 @@
         mk: { pedM: '90', pedR: '75', ticketM: '30,00', ticketR: '27,00', avalM: '120', avalR: '95', segM: '3.000', segR: '2.800' },
         fi: {
           cmvMeta: '35',
-          prod: [
+          dsp: [{ n: 'Insumos e mercadorias (compras)', v: '14.500,00', ant: '13.200,00', obs: 'Subiu mais que as vendas: revisar fichas' }, { n: 'Funcionários (salários e encargos)', v: '9.000,00', ant: '9.000,00', obs: '' }, { n: 'Aluguel', v: '3.500,00', ant: '3.500,00', obs: '' }, { n: 'Energia', v: '1.100,00', ant: '1.000,00', obs: '' }, { n: 'Gás', v: '600,00', ant: '550,00', obs: '' }, { n: 'Taxas de cartão e aplicativos', v: '1.520,00', ant: '1.400,00', obs: 'Negociar taxas' }, { n: 'Embalagens e descartáveis', v: '700,00', ant: '600,00', obs: '' }, { n: 'Manutenção', v: '300,00', ant: '150,00', obs: '' }, { n: 'Marketing', v: '400,00', ant: '400,00', obs: '' }, { n: 'Limpeza e higiene', v: '350,00', ant: '340,00', obs: '' }, { n: 'Contador e impostos', v: '450,00', ant: '450,00', obs: '' }, { n: 'Desperdício e perdas', v: '900,00', ant: '600,00', obs: 'Perdas subiram: controlar validade' }, { n: 'Outras', v: '600,00', ant: '500,00', obs: '' }], prod: [
             { nome: 'X-Burger da casa', rend: '1', extras: '1,20', margem: '60', preco: '24,00', vendas: '420', ing: [ing('Pão de hambúrguer', 'un', '1', '18,00', '6'), ing('Carne moída', 'kg', '0,15', '32,00', '1', '1,10'), ing('Queijo mussarela', 'kg', '0,04', '44,00', '1'), ing('Tomate e alface', 'kg', '0,05', '8,00', '1', '1,2'), ing('Maionese da casa', 'kg', '0,03', '18,00', '1')] },
             { nome: 'Porção de batata frita', rend: '4', extras: '1,00', margem: '70', preco: '14,00', vendas: '380', ing: [ing('Batata', 'kg', '1', '7,00', '1', '1,3'), ing('Óleo', 'L', '0,2', '9,00', '1'), ing('Sal e temperos', 'kg', '0,1', '5,00', '1')] },
             { nome: 'Suco natural 400 ml', rend: '5', extras: '3,00', margem: '75', preco: '8,00', vendas: '300', ing: [ing('Laranja', 'kg', '2,5', '3,50', '1')] },

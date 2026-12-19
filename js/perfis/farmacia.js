@@ -101,6 +101,7 @@
             U.aviso('Descubra <b>quanto a mais é preciso vender</b> para ganhar o mesmo lucro em R$ depois de um desconto.') +
             U.linha(f('fi.promo.preco', 'Preço de venda', { t: 'n', un: 'R$', ph: 'Ex.: 50,00' }), f('fi.promo.custo', 'Custo do produto', { t: 'n', un: 'R$', ph: 'Ex.: 35,00' }), f('fi.promo.desc', 'Desconto oferecido', { t: 'n', un: '%', ph: 'Ex.: 10' })) +
             f('fi.promo.margem', 'Ou informe só a margem atual (%) se não souber o custo', { t: 'n', cls: 'curto', un: '%', ph: 'Ex.: 30' }) + U.out('promo')) +
+          U.despesas(['Mercadorias (compras)', 'Equipe (salários e encargos)', 'Aluguel', 'Energia e internet', 'Impostos', 'Taxas de cartão', 'Marketing', 'Sistema de gestão', 'Contador', 'Perdas e produtos vencidos', 'Despesas financeiras (juros, tarifas)', 'Outras']) +
           U.bloco('5. Preparação para a Reforma Tributária',
             U.aviso('<b>Confirme valores, alíquotas e datas atualizados com seu contador ou fonte oficial.</b> Este checklist não traz regras nem alíquotas.', 'legal') + U.checklist('fi.ref', REF, 'ref') +
             f('fi.rt.nota', 'Anotações do contador (campo livre)', { t: 'area', rows: 3, ph: 'Escreva aqui o que o contador orientar' }) +
@@ -139,6 +140,7 @@
           else h += `<p class="frase">Com ${C.fmt(pr.desc, 0)}% de desconto numa margem de ${C.fmt(pr.margem, 0)}%, é preciso vender ${C.fmt(pr.aumento, 0)}% mais unidades para ganhar o mesmo.</p>`;
         }
         o.promo = h;
+        Object.assign(o, U.despesasCalc(S, realT));
         o.ref = `<b>${U.contaChk('fi.ref', REF.length)} de ${REF.length}</b> itens concluídos.`;
         // cenários
         const base = C.num((F.rt || {}).fat), mg = C.num((F.rt || {}).mg);
@@ -160,6 +162,7 @@
         cruz: { FO: ['Usar o cadastro de clientes de uso contínuo para fidelizar com lembrete de recompra.', 'Ampliar perfumaria e dermocosméticos com a equipe treinada.'], WO: ['Criar painel de metas por categoria para aproveitar as oportunidades de margem.', ''], FT: ['Usar a fidelidade dos clientes e o atendimento para competir com as redes sem entrar em guerra de preço.', ''], WT: ['Calcular toda promoção e preparar a equipe e o sistema para a reforma tributária.', ''] },
         mk: { ticketM: '33,00', ticketR: '31,00', cadM: '3.000', cadR: '2.100', recM: '400', recR: '250', servM: '120', servR: '70', fid: { 0: true, 2: true } },
         fi: {
+          dsp: [{ n: 'Mercadorias (compras)', v: '128.000,00', ant: '124.000,00', obs: 'Acompanhar prazo e preço dos fornecedores' }, { n: 'Equipe (salários e encargos)', v: '21.000,00', ant: '21.000,00', obs: '' }, { n: 'Aluguel', v: '4.500,00', ant: '4.500,00', obs: '' }, { n: 'Energia e internet', v: '2.200,00', ant: '2.000,00', obs: '' }, { n: 'Impostos', v: '9.500,00', ant: '9.200,00', obs: 'Confirmar enquadramento com o contador' }, { n: 'Taxas de cartão', v: '3.700,00', ant: '3.500,00', obs: 'Negociar taxas' }, { n: 'Marketing', v: '800,00', ant: '800,00', obs: '' }, { n: 'Sistema de gestão', v: '600,00', ant: '600,00', obs: '' }, { n: 'Contador', v: '900,00', ant: '900,00', obs: '' }, { n: 'Perdas e produtos vencidos', v: '1.800,00', ant: '1.100,00', obs: 'Vencidos subiram: revisar estoque' }, { n: 'Despesas financeiras (juros, tarifas)', v: '700,00', ant: '650,00', obs: '' }, { n: 'Outras', v: '500,00', ant: '500,00', obs: '' }],
           cat: [cat('Medicamentos de marca', '60.000,00', '54.000,00', '22', '21'), cat('Genéricos e similares', '70.000,00', '66.000,00', '38', '36'), cat('Perfumaria e higiene', '30.000,00', '31.000,00', '35', '33'), cat('Dermocosméticos', '25.000,00', '20.000,00', '42', '40'), cat('Outros', '15.000,00', '14.000,00', '30', '29')],
           mAt: '6.000', rAt: '5.500', mMg: '33',
           mes: { 0: { fat: '185.000,00', at: '5.500', mg: '31' }, 1: { fat: '190.000,00', at: '5.600', mg: '31,5' }, 2: { fat: '198.000,00', at: '5.800', mg: '32' } },

@@ -113,6 +113,7 @@
           U.linha(f('fi.alunos', 'Alunos ativos hoje', { t: 'n', ph: 'Ex.: 14' }), f('fi.mens', 'Mensalidade média', { t: 'n', un: 'R$', ph: 'Ex.: 600,00' }), f('fi.saidas', 'Alunos que saíram no último mês', { t: 'n', ph: 'Ex.: 2' }), f('fi.cv', 'Custo variável por aluno/mês', { t: 'n', un: 'R$', ph: 'Ex.: 0,00', hint: 'Opcional.' })) +
           f('fi.meses', 'Meses médios de permanência do aluno', { t: 'n', cls: 'curto', ph: 'Vazio = calcula pela evasão', hint: 'Se deixar vazio, o site estima por 100 ÷ evasão (%).' }) +
           U.lv('fi.fixos', 'Custos fixos mensais (aluguel, equipamentos, energia, etc.)') + U.out('fin')) +
+          U.despesas(['Aluguel do studio', 'Energia, água e internet', 'Equipamentos e manutenção', 'Marketing', 'Auxiliar / pessoal', 'Taxas de cartão e bancos', 'Contador e impostos', 'Despesas financeiras (juros, tarifas)', 'Outras']) +
           U.aviso('Separe o dinheiro do studio do dinheiro pessoal: defina um valor de retirada mensal (pró-labore).');
       },
       calc(S) {
@@ -121,7 +122,7 @@
         let h = `<p>Receita mensal: <b>${C.brl(st.receita)}</b> · Resultado (antes da retirada): <b>${C.brl(st.lucro)}</b></p><p>Evasão (churn) no mês: <b>${C.pct(st.churn)}</b></p>`;
         if (C.ok(st.pe)) h += `<p class="frase">Ponto de equilíbrio: ${C.fmt(Math.ceil(st.pe), 0)} alunos para cobrir os custos fixos.</p>`;
         if (C.ok(st.ltv)) h += `<p class="frase">Cada aluno vale ≈ ${C.brl(st.ltv)} (mensalidade × ${C.fmt(st.mesesPerm, 1)} meses). Reter um aluno vale mais do que parece.</p>`;
-        return Object.assign({ fin: h }, U.totais(['fi.fixos']));
+        return Object.assign({ fin: h }, U.totais(['fi.fixos']), U.despesasCalc(S, st.receita));
       }
     },
 
@@ -139,7 +140,7 @@
         swot: { F: U.sw(['Atendimento individual de qualidade', 'Studio próprio e bem localizado', 'Alunos satisfeitos e fiéis', 'Conhecimento técnico do profissional', 'Ambiente reservado']), W: U.sw(['Muitos horários ociosos durante o dia', 'Número reduzido de alunos', 'Pouca divulgação e visibilidade', 'Sem controle de evasão', 'Sem aula experimental estruturada']), O: U.sw(['Parcerias com nutricionistas e clínicas', 'Grupos pequenos nos horários vazios', 'Empresas com interesse em bem-estar', 'Instagram e Google pouco explorados']), T: U.sw(['Academias com preço mais baixo', 'Treinos online gratuitos', 'Queda de renda das famílias', 'Concorrência de outros personais']) },
         cruz: { FO: ['Usar o atendimento individual para fechar parcerias com nutricionistas.', 'Criar semi-personal em horário vazio.'], WO: ['Estruturar a aula experimental e divulgar nas redes.', ''], FT: ['Destacar o atendimento individual contra a academia barata.', ''], WT: ['Controlar a evasão para não perder alunos para a concorrência.', ''] },
         mk: { valorHora: '70,00', pctPreencher: '30', acoes: { 0: true, 2: true, 4: true }, contatos: '25', exp: '8', matr: '3', meta: '10', prazo: '6' },
-        fi: { hIni: '6', hFim: '21', grade: g, alunos: '14', mens: '600,00', saidas: '2', cv: '', meses: '', fixos: [{ n: 'Aluguel do studio', v: '1.800,00' }, { n: 'Energia e internet', v: '250,00' }, { n: 'Manutenção de equipamentos', v: '300,00' }, { n: 'Marketing', v: '200,00' }, { n: 'Outros custos fixos', v: '350,00' }] },
+        fi: { hIni: '6', hFim: '21', grade: g, dsp: [{ n: 'Aluguel do studio', v: '1.800,00', ant: '1.800,00', obs: 'Maior peso: preencher horários ajuda a diluir' }, { n: 'Energia, água e internet', v: '250,00', ant: '230,00', obs: '' }, { n: 'Equipamentos e manutenção', v: '300,00', ant: '120,00', obs: 'Manutenção acima do normal' }, { n: 'Marketing', v: '200,00', ant: '200,00', obs: '' }, { n: 'Auxiliar / pessoal', v: '0,00', ant: '0,00', obs: '' }, { n: 'Taxas de cartão e bancos', v: '180,00', ant: '170,00', obs: '' }, { n: 'Contador e impostos', v: '350,00', ant: '350,00', obs: '' }, { n: 'Despesas financeiras (juros, tarifas)', v: '0,00', ant: '0,00', obs: '' }, { n: 'Outras', v: '150,00', ant: '100,00', obs: '' }], alunos: '14', mens: '600,00', saidas: '2', cv: '', meses: '', fixos: [{ n: 'Aluguel do studio', v: '1.800,00' }, { n: 'Energia e internet', v: '250,00' }, { n: 'Manutenção de equipamentos', v: '300,00' }, { n: 'Marketing', v: '200,00' }, { n: 'Outros custos fixos', v: '350,00' }] },
         gm: U.garg(['Horários ociosos sem ação de preenchimento', 'Sem aula experimental estruturada', 'Instagram sem rotina', 'Sem programa de indicação'], 3),
         gf: U.garg(['Não sei quanto perco com horários vazios', 'Evasão de alunos sem controle', 'Não sei o ponto de equilíbrio em alunos'], 3),
         metas: [

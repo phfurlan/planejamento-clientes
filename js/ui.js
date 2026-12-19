@@ -96,6 +96,40 @@
   U.meta = o => Object.assign({ id: U.uid(), tipo: 'Marketing', titulo: '', esp: '', ind: '', un: '', at: '', mt: '', dir: 'max', atg: '', rel: '', gargalo: '', prazo: '', ac: '', mensal: [] }, o);
   U.ac = (oque, porque, quem, onde, quando, como, quanto, status, p30) => ({ id: U.uid(), oque, porque, quem, onde, quando, como, quanto, status: status || 'A fazer', p30: !!p30 });
 
+
+  /* ---------- Despesas por categoria (usado na etapa Finanças de todos os perfis) ---------- */
+  U.despesas = (cats) => {
+    let L = U.get('fi.dsp');
+    if (!Array.isArray(L) || !L.length) { U.set('fi.dsp', cats.map(n => ({ n, v: '', ant: '', obs: '' }))); L = U.get('fi.dsp'); }
+    const rows = L.map((r, i) => `<tr><td>${U.cel('fi.dsp.' + i + '.n', 'Categoria')}</td><td>${U.cel('fi.dsp.' + i + '.v', 'Valor deste mês', { t: 'n', ph: '0,00' })}</td><td>${U.cel('fi.dsp.' + i + '.ant', 'Valor do mês anterior', { t: 'n', ph: '0,00' })}</td><td data-out="dpp-${i}">—</td><td data-out="dpv-${i}">—</td><td>${U.cel('fi.dsp.' + i + '.obs', 'Possível problema', { ph: 'Ex.: subiu, dá p/ negociar?' })}</td><td>${U.del('fi.dsp', i)}</td></tr>`).join('');
+    return U.bloco('Despesas por categoria (para achar onde está o problema)',
+      U.aviso('Liste <b>todas as despesas do mês, por categoria</b> (olhe extrato, notas e caderno). O site mostra o peso de cada uma na receita e destaca as <b>3 maiores</b>. Use o mês anterior para ver o que <b>subiu</b>. <small>Esta lista é para o retrato geral; não some com os custos fixos acima.</small>') +
+      `<div class="tab-rol"><table class="tab-dados"><thead><tr><th>Categoria</th><th>Este mês (R$)</th><th>Mês anterior (R$)</th><th>% da receita</th><th>Variação</th><th>Possível problema / ideia</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` +
+      `<div class="barra-acao">${U.push('fi.dsp', { n: '', v: '', ant: '', obs: '' }, '+ Categoria')}</div>` + U.out('dsp') +
+      '<p class="dica">Perguntas para cada categoria grande: está proporcional ao faturamento? Dá para negociar ou trocar de fornecedor? Está pago por algo que não uso? Tem gasto pessoal misturado?</p>');
+  };
+  // receita = faturamento/receita do mês (número) usada como base dos percentuais
+  U.despesasCalc = (S, receita) => {
+    const L = (S.fi && S.fi.dsp) || [], o = {};
+    const total = L.reduce((t, r) => t + C.n0(r.v), 0), totalAnt = L.reduce((t, r) => t + C.n0(r.ant), 0);
+    const top = L.map((r, i) => ({ i, v: C.n0(r.v) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 3).map(x => x.i);
+    L.forEach((r, i) => {
+      const v = C.n0(r.v), ant = C.n0(r.ant), pr = C.ok(receita) && receita > 0 ? v / receita * 100 : NaN;
+      o['dpp-' + i] = C.ok(pr) && v > 0 ? (top.includes(i) ? '<b class="sem vermelho">▲ ' + C.pct(pr) + '</b>' : C.pct(pr)) : '—';
+      const var_ = ant > 0 && v > 0 ? (v - ant) / ant * 100 : NaN;
+      o['dpv-' + i] = C.ok(var_) ? `<span class="sem ${var_ > 0 ? 'vermelho' : 'verde'}">${var_ > 0 ? '↑' : '↓'} ${C.fmt(Math.abs(var_), 1)}%</span>` : '—';
+    });
+    let h = `<p>Total de despesas: <b>${C.brl(total)}</b>${totalAnt > 0 ? ' (mês anterior: ' + C.brl(totalAnt) + ')' : ''}`;
+    if (C.ok(receita) && receita > 0) h += ` · Receita/faturamento: <b>${C.brl(receita)}</b> · Despesas = <b>${C.pct(total / receita * 100)}</b> da receita · Sobra: <b>${C.brl(receita - total)}</b>`;
+    h += '</p>';
+    if (top.length) h += `<p class="frase">Onde mais pesa: ${top.map(i => (L[i].n || 'categoria ' + (i + 1)) + (C.ok(receita) && receita > 0 ? ' (' + C.pct(C.n0(L[i].v) / receita * 100) + ')' : '')).join(', ')}.</p>`;
+    const subiu = L.filter(r => C.n0(r.ant) > 0 && C.n0(r.v) > C.n0(r.ant)).sort((a, b) => (C.n0(b.v) - C.n0(b.ant)) - (C.n0(a.v) - C.n0(a.ant))).slice(0, 3);
+    if (subiu.length) h += `<div class="msg-info">Subiu mais que no mês anterior: ${subiu.map(r => (r.n || 'categoria') + ' (+' + C.brl(C.n0(r.v) - C.n0(r.ant)) + ')').join('; ')}.</div>`;
+    if (C.ok(receita) && receita > 0 && total > receita) h += '<div class="msg-alerta">⚠ As despesas estão maiores que a receita do mês.</div>';
+    o.dsp = total > 0 ? h : '';
+    return o;
+  };
+
   /* ---------- Atualiza os resultados na tela (elementos com data-out) ---------- */
   U.aplica = o => {
     document.querySelectorAll('[data-out]').forEach(el => {
