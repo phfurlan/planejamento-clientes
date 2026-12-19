@@ -104,6 +104,7 @@
     const rows = L.map((r, i) => `<tr><td>${U.cel('fi.dsp.' + i + '.n', 'Categoria')}</td><td>${U.cel('fi.dsp.' + i + '.v', 'Valor deste mês', { t: 'n', ph: '0,00' })}</td><td>${U.cel('fi.dsp.' + i + '.ant', 'Valor do mês anterior', { t: 'n', ph: '0,00' })}</td><td data-out="dpp-${i}">—</td><td data-out="dpv-${i}">—</td><td>${U.cel('fi.dsp.' + i + '.obs', 'Possível problema', { ph: 'Ex.: subiu, dá p/ negociar?' })}</td><td>${U.del('fi.dsp', i)}</td></tr>`).join('');
     return U.bloco('Despesas por categoria (para achar onde está o problema)',
       U.aviso('Liste <b>todas as despesas do mês, por categoria</b> (olhe extrato, notas e caderno). O site mostra o peso de cada uma na receita e destaca as <b>3 maiores</b>. Use o mês anterior para ver o que <b>subiu</b>. <small>Esta lista é para o retrato geral; não some com os custos fixos acima.</small>') +
+      U.f('fi.dspReceita', 'Receita total do mês (um único valor)', { t: 'n', un: 'R$', cls: 'curto', ph: 'Ex.: 38.000,00', hint: 'Se deixar vazio, usa a receita calculada nesta etapa.' }) +
       `<div class="tab-rol"><table class="tab-dados"><thead><tr><th>Categoria</th><th>Este mês (R$)</th><th>Mês anterior (R$)</th><th>% da receita</th><th>Variação</th><th>Possível problema / ideia</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` +
       `<div class="barra-acao">${U.push('fi.dsp', { n: '', v: '', ant: '', obs: '' }, '+ Categoria')}</div>` + U.out('dsp') +
       '<p class="dica">Perguntas para cada categoria grande: está proporcional ao faturamento? Dá para negociar ou trocar de fornecedor? Está pago por algo que não uso? Tem gasto pessoal misturado?</p>');
@@ -111,6 +112,7 @@
   // receita = faturamento/receita do mês (número) usada como base dos percentuais
   U.despesasCalc = (S, receita) => {
     const L = (S.fi && S.fi.dsp) || [], o = {};
+    if (C.tem(S.fi && S.fi.dspReceita)) receita = C.num(S.fi.dspReceita);
     const total = L.reduce((t, r) => t + C.n0(r.v), 0), totalAnt = L.reduce((t, r) => t + C.n0(r.ant), 0);
     const top = L.map((r, i) => ({ i, v: C.n0(r.v) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 3).map(x => x.i);
     L.forEach((r, i) => {
