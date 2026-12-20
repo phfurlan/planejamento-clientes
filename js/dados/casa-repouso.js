@@ -1,0 +1,3 @@
+/* dados criptografados — só abrem com a senha do cliente */
+window.PRE = window.PRE || {};
+window.PRE['casa-repouso'] = {"v":1,"iter":250000,"salt":"hgyzAtni4y5t89oRbaWjbA==","iv":"HnJEn7wGboXLuEe/","ct":"uGM5pFywibowIiJGU1CZfRPvluJPuz7mTnqp0AFl8OLpLtKgmBBiurtjXrXSis4BKxKEV2iJDPH2Qn3LUXoro6aMHzdv5MEV4u7mhONMVCpeDcUfFqmXdQoJFRA7zrVintNaF4u04zQGyVnfqV8mBSu8lBHsj4djggRtXIhPj9Hv9nmVTY/j/z/GgBwODy/DLYKpGMoR6ONQKldY4Kz7hm5YfwcJJiA+1DKFBTV0unu6fsgtKMpBADTi4MOzr3LT8lInSfPso3j7DfnSR/u0Ed8wdO/tRxRDR0dUSz3Nc5+mvnbIvNTjYU5nM3JbkLkj/jYjoMN1sf2lHYe7tkD0gZJsagqXRbB5GxxI5y1kVXnS8YGfV91Ii6nFOu9o6m9BVKL9VyITHCcSwD9NGH7pZEjN2Ww3AkPcp3WcN/1CIbasxEs0WzXvJswyqA6yZj3HiHnSXfi7vf+dHjc+On6m9ND+4C/KL1j6T7qSXOl1aSH65dD9i82Mb9b/Zt4="};

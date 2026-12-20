@@ -30,30 +30,73 @@
     if (pf.init) pf.init(S);
     return S;
   }
-  function carrega(id) {
+  const SEG = window.SEG;
+  let ativo = null; // cliente desbloqueado nesta aba: { id, key, salt, iter }
+
+  // junta dados prontos (exemplo ou dados do cliente) por cima de um estado novo
+  function mescla(S, ex) {
+    Object.keys(ex).forEach(k => {
+      S[k] = (S[k] && typeof S[k] === 'object' && !Array.isArray(S[k]) && ex[k] && typeof ex[k] === 'object' && !Array.isArray(ex[k])) ? Object.assign(S[k], ex[k]) : ex[k];
+    });
+  }
+  async function carregaChave(id) {
+    if (ativo && ativo.id === id) return ativo;
     try {
-      const raw = localStorage.getItem(CHAVE(id));
-      if (raw) { const S = JSON.parse(raw); U.S = S; return S; }
-    } catch (e) { /* dado corrompido: começa de novo */ }
-    return novoEstado(id);
+      const r = JSON.parse(sessionStorage.getItem('pe-key:' + id) || 'null');
+      if (r) return { id, key: await SEG.importaChave(r.k), salt: r.salt, iter: r.iter };
+    } catch (e) { /* sem chave guardada */ }
+    return null;
+  }
+  async function guardaChave(c) {
+    sessionStorage.setItem('pe-key:' + c.id, JSON.stringify({ k: await SEG.exportaChave(c.key), salt: c.salt, iter: c.iter }));
+    ativo = c;
+  }
+  // abre os dados do cliente com a chave desta aba (sem pedir senha de novo)
+  async function abrir(id) {
+    const c = await carregaChave(id); if (!c) return false;
+    try {
+      const env = JSON.parse(localStorage.getItem(CHAVE(id)));
+      U.S = await SEG.decifrar(env, c.key); ativo = c; return true;
+    } catch (e) { sessionStorage.removeItem('pe-key:' + id); return false; }
+  }
+  // confere a senha; na 1ª vez abre os dados que já vieram prontos no site (criptografados)
+  async function entrar(id, senha) {
+    if (!SEG.disponivel) return 'Este navegador não permite a proteção por senha. Abra pelo endereço https do site.';
+    let local = null; try { local = JSON.parse(localStorage.getItem(CHAVE(id))); } catch (e) { local = null; }
+    try {
+      let S, c;
+      if (local && local.ct) {
+        const key = await SEG.derivar(senha, local.salt, local.iter);
+        S = await SEG.decifrar(local, key); c = { id, key, salt: local.salt, iter: local.iter };
+      } else {
+        const pre = window.PRE && window.PRE[id];
+        if (!pre) return 'Este cliente não tem dados carregados neste site.';
+        const key = await SEG.derivar(senha, pre.salt, pre.iter);
+        const pronto = await SEG.decifrar(pre, key); c = { id, key, salt: pre.salt, iter: pre.iter };
+        S = novoEstado(id); mescla(S, pronto);
+        if (local && local.perfil && local.meta && !local.meta.exemplo) S = local; // dados antigos sem senha: mantém e passa a proteger
+      }
+      U.S = S; await guardaChave(c); await gravar(); return null;
+    } catch (e) { return 'Senha incorreta.'; }
+  }
+  async function gravar() {
+    if (!U.S || !ativo || ativo.id !== U.S.perfil || U.S.meta.exemplo) return;
+    localStorage.setItem(CHAVE(U.S.perfil), JSON.stringify(await SEG.cifrar(U.S, ativo.key, ativo.salt, ativo.iter)));
   }
   function salva() {
     if (!U.S) return;
     const el = $('#salvo');
+    if (U.S.meta.exemplo) { if (el) { el.textContent = 'Demonstração (não salva)'; el.className = 'salvo'; } atualizaProgresso(); return; }
     if (el) { el.textContent = 'Salvando…'; el.className = 'salvo'; }
     clearTimeout(timer);
     timer = setTimeout(() => {
-      try {
-        localStorage.setItem(CHAVE(U.S.perfil), JSON.stringify(U.S));
-        if (el) { el.textContent = 'Salvo ✓'; el.className = 'salvo ok'; }
-        atualizaProgresso();
-      } catch (e) {
-        if (el) { el.textContent = 'ERRO ao salvar! Faça backup.'; el.className = 'salvo erro'; }
-      }
+      gravar().then(() => { if (el) { el.textContent = 'Salvo ✓'; el.className = 'salvo ok'; } atualizaProgresso(); })
+        .catch(() => { if (el) { el.textContent = 'ERRO ao salvar! Faça backup.'; el.className = 'salvo erro'; } });
     }, 250);
   }
-  function lerResumo(id) {
-    try { const r = localStorage.getItem(CHAVE(id)); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+  function bloquear() {
+    if (U.S) sessionStorage.removeItem('pe-key:' + U.S.perfil);
+    ativo = null; U.S = null; location.hash = ''; rota();
   }
 
   /* ---------------- Verificações de "etapa pronta" ---------------- */
@@ -89,35 +132,62 @@
   }
 
   /* ---------------- Navegação ---------------- */
-  function rota() {
+  async function rota() {
     const h = location.hash.replace('#', '').split('/');
-    if (h[0] && P[h[0]]) { if (!U.S || U.S.perfil !== h[0]) carrega(h[0]); perfil = P[h[0]]; const n = parseInt(h[1], 10); passo = isNaN(n) ? 1 : Math.min(10, Math.max(0, n)); telaCliente(); }
-    else { U.S = null; perfil = null; telaInicio(); }
+    if (h[0] && P[h[0]]) {
+      const id = h[0];
+      if (!(U.S && U.S.perfil === id)) { if (!(await abrir(id))) { telaSenha(id); return; } }
+      perfil = P[id]; const n = parseInt(h[1], 10); passo = isNaN(n) ? 1 : Math.min(10, Math.max(0, n)); telaCliente();
+    } else { U.S = null; perfil = null; await telaInicio(); }
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', rota);
   const ir = n => { location.hash = '#' + perfil.id + '/' + n; };
 
   /* ---------------- Tela inicial ---------------- */
-  function telaInicio() {
+  async function telaInicio() {
     document.body.style.setProperty('--cor', '#1f3a5f'); document.body.style.setProperty('--clara', '#e8eef7');
     const cards = ORDEM.map(id => {
       const pf = P[id]; if (!pf) return '';
-      const S = lerResumo(id), pr = S ? progresso(S) : 0;
       return `<article class="card-perfil" style="--cor:${pf.cor};--clara:${pf.clara}">
         <div class="card-topo"><span class="ic" aria-hidden="true">${pf.icone}</span><div><h2>${esc(pf.nome)}</h2><p>${esc(pf.cidade)}</p></div></div>
-        <div class="prog"><div style="width:${pr}%"></div></div><p class="prog-t">${pr}% preenchido${S && S.meta.exemplo ? ' · EXEMPLO' : ''}</p>
-        <div class="campo"><label for="n_${id}">Nome do negócio</label><input id="n_${id}" data-home="${id}" data-c="negocio" type="text" value="${esc(S ? S.meta.negocio : '')}" placeholder="Ex.: nome do cliente"></div>
-        <div class="campo"><label for="r_${id}">Nome do responsável</label><input id="r_${id}" data-home="${id}" data-c="resp" type="text" value="${esc(S ? S.meta.resp : '')}" placeholder="Ex.: dono(a) do negócio"></div>
-        <div class="card-btns"><button class="btn" data-open="${id}">Abrir</button><button class="btn sec" data-exemplo="${id}">Carregar exemplo</button></div>
+        <div class="prog"><div id="pg_${id}" style="width:0"></div></div><p class="prog-t" id="pt_${id}">🔒 Protegido por senha</p>
+        <div class="card-btns"><button class="btn" data-open="${id}">🔒 Abrir com senha</button></div>
       </article>`;
     }).join('');
     $('#app').innerHTML = `<header class="topo"><div class="topo-in"><div class="titulo">Planejamento Estratégico · Sebrae-SP</div></div></header>
       <main class="inicio"><h1>Escolha o cliente</h1>
-      <p class="privacidade">🔒 <b>Os dados ficam só neste aparelho.</b> Faça o backup ao final de cada encontro.</p>
+      <p class="privacidade">🔒 <b>Cada cliente tem sua senha e os dados ficam só neste aparelho, criptografados.</b> Faça o backup ao final de cada encontro.</p>
       <div class="cards">${cards}</div>
-      <div class="ferr"><button class="btn sec" id="bkTodos">Exportar backup de todos</button><button class="btn sec" id="impBtn">Importar backup</button></div>
+      <details class="sugest"><summary>Ver exemplo fictício (demonstração — não salva nada)</summary><div class="card-btns">${ORDEM.map(id => `<button class="btn sec" data-exemplo="${id}">${P[id].icone} ${esc(P[id].nome)}</button>`).join('')}</div></details>
+      <div class="ferr"><button class="btn sec" id="impBtn">⬆ Importar backup</button></div>
       <p class="rodape">Consultoria Sebrae “Alcance melhores resultados com planejamento estratégico” · Ourinhos e Fartura/SP · Consultor: Paulo Henrique Furlan (PHCommerce)</p></main>`;
+    for (const id of ORDEM) { // mostra o % só dos clientes já abertos nesta aba
+      if (!sessionStorage.getItem('pe-key:' + id)) continue;
+      try {
+        const c = await carregaChave(id); const S = await SEG.decifrar(JSON.parse(localStorage.getItem(CHAVE(id))), c.key); const pr = progresso(S);
+        const a = $('#pg_' + id), b = $('#pt_' + id); if (a && b) { a.style.width = pr + '%'; b.textContent = '🔓 Aberto · ' + pr + '% preenchido'; }
+      } catch (e) { /* ignora */ }
+    }
+  }
+  function telaSenha(id) {
+    const pf = P[id];
+    document.body.style.setProperty('--cor', pf.cor); document.body.style.setProperty('--clara', pf.clara);
+    $('#app').innerHTML = `<header class="topo"><div class="topo-in"><button class="btn-casa" data-casa="1">← Início</button><div class="titulo">Planejamento Estratégico · Sebrae-SP</div></div></header>
+      <main class="inicio"><article class="card-perfil" style="max-width:520px;margin:1.5rem auto">
+        <div class="card-topo"><span class="ic" aria-hidden="true">${pf.icone}</span><div><h2>${esc(pf.nome)}</h2><p>🔒 Dados protegidos por senha</p></div></div>
+        <div class="campo"><label for="senha">Senha deste cliente</label><input id="senha" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="card-btns"><button class="btn" id="btnEntrar" data-id="${id}">Entrar</button></div>
+        <p id="msgSenha" class="msg-alerta" hidden></p>
+      </article></main>`;
+    const i = $('#senha'); if (i) i.focus();
+  }
+  async function tentaEntrar(id) {
+    const i = $('#senha'), m = $('#msgSenha'), b = $('#btnEntrar'); if (!i) return;
+    b.disabled = true; m.hidden = false; m.className = 'msg-info'; m.textContent = 'Verificando…';
+    const erro = await entrar(id, i.value);
+    if (!erro) { rota(); return; }
+    b.disabled = false; m.className = 'msg-alerta'; m.textContent = erro; i.select();
   }
 
   /* ---------------- Tela do cliente ---------------- */
@@ -125,9 +195,9 @@
     const S = U.S, pf = perfil;
     document.body.style.setProperty('--cor', pf.cor); document.body.style.setProperty('--clara', pf.clara);
     const menu = NOMES.map((t, n) => `<button type="button" data-n="${n}" class="${n === passo ? 'ativo' : ''}${n > 0 && FEITO[n](S) ? ' feito' : ''}">${n === 0 ? '📅 ' : n + '. '}${t}</button>`).join('');
-    $('#app').innerHTML = `<header class="topo"><div class="topo-in"><button class="btn-casa" data-casa="1">← Início</button><div class="titulo">Planejamento Estratégico · Sebrae-SP</div></div></header>
+    $('#app').innerHTML = `<header class="topo"><div class="topo-in"><button class="btn-casa" data-casa="1">← Início</button><div class="titulo">Planejamento Estratégico · Sebrae-SP</div><button class="btn-casa" data-bloquear="1">🔒 Bloquear</button></div></header>
       <div class="cli-bar"><span aria-hidden="true">${pf.icone}</span> <b>${esc(S.meta.negocio || pf.nome)}</b> <span class="peq">· ${esc(pf.nome)} · ${esc(pf.cidade)}</span></div>
-      ${S.meta.exemplo ? `<div class="faixa-exemplo">⚠ EXEMPLO FICTÍCIO — dados inventados só para demonstração. <button class="btn sec peq-btn" data-limpa-ex="1">Limpar e começar do zero</button></div>` : ''}
+      ${S.meta.exemplo ? `<div class="faixa-exemplo">⚠ EXEMPLO FICTÍCIO — dados inventados só para demonstração (nada é salvo). <button class="btn sec peq-btn" data-limpa-ex="1">Sair do exemplo</button></div>` : ''}
       <div class="progresso"><div class="prog"><div id="barra" style="width:0"></div></div><span id="pctTxt"></span></div>
       <div class="layout"><nav id="menu" class="menu" aria-label="Etapas">${menu}</nav>
       <main id="conteudo" class="conteudo"></main></div>
@@ -383,27 +453,26 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   const slug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
-  function exportar() {
-    const S = U.S; const d = new Date().toISOString().slice(0, 10);
-    baixa(`backup-${S.perfil}-${slug(S.meta.negocio) || 'cliente'}-${d}.json`, { app: 'pe-sebrae', versao: 1, perfil: S.perfil, dados: S });
-  }
-  function exportarTodos() {
-    const o = {}; ORDEM.forEach(id => { const S = lerResumo(id); if (S) o[id] = S; });
-    baixa('backup-todos-' + new Date().toISOString().slice(0, 10) + '.json', { app: 'pe-sebrae', versao: 1, todos: o });
+  async function exportar() {
+    const S = U.S;
+    if (S.meta.exemplo || !ativo) { alert('O exemplo de demonstração não tem backup.'); return; }
+    const env = await SEG.cifrar(S, ativo.key, ativo.salt, ativo.iter);
+    baixa(`backup-${S.perfil}-${new Date().toISOString().slice(0, 10)}.json`, { app: 'pe-sebrae', versao: 2, perfil: S.perfil, enc: env });
   }
   function importar(arq) {
     const rd = new FileReader();
-    rd.onload = () => {
+    rd.onload = async () => {
       try {
         const j = JSON.parse(rd.result);
-        if (j.app !== 'pe-sebrae') throw new Error('arquivo');
-        const grava = (id, S) => { if (!P[id]) throw new Error('perfil'); localStorage.setItem(CHAVE(id), JSON.stringify(S)); };
-        if (j.todos) Object.keys(j.todos).forEach(id => grava(id, j.todos[id]));
-        else grava(j.perfil, j.dados);
-        U.S = null; alert('Backup importado com sucesso!');
-        if (j.todos || !j.perfil) location.hash = ''; else location.hash = '#' + j.perfil + '/1';
-        rota();
-      } catch (e) { alert('Este arquivo não parece ser um backup deste site. Nada foi alterado.'); }
+        if (j.app !== 'pe-sebrae' || !j.enc || !P[j.perfil]) throw new Error('arquivo');
+        const senha = prompt('Digite a senha deste cliente para abrir o backup:'); if (!senha) return;
+        const key = await SEG.derivar(senha, j.enc.salt, j.enc.iter);
+        const S = await SEG.decifrar(j.enc, key);
+        if (localStorage.getItem(CHAVE(j.perfil)) && !confirm('Isto vai SUBSTITUIR os dados atuais deste cliente neste aparelho. Continuar?')) return;
+        U.S = S; await guardaChave({ id: j.perfil, key, salt: j.enc.salt, iter: j.enc.iter }); await gravar();
+        alert('Backup importado com sucesso!');
+        location.hash = '#' + j.perfil + '/1'; rota();
+      } catch (e) { alert('Não consegui abrir: senha incorreta, ou o arquivo não é um backup (com senha) deste site. Nada foi alterado.'); }
     };
     rd.readAsText(arq);
   }
@@ -420,29 +489,22 @@
     t += '\n_Sebrae-SP · Consultor Paulo Henrique Furlan_';
     window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener,noreferrer');
   }
-  function limpar(msgSimples) {
+  async function limpar(msgSimples) {
+    if (U.S.meta.exemplo) { U.S = null; location.hash = ''; rota(); return; } // exemplo só existe na tela: basta sair
     const nome = U.S.meta.negocio || P[U.S.perfil].nome;
     if (!confirm(`Apagar TODOS os dados de "${nome}" neste aparelho?`)) return;
     if (!msgSimples && !confirm('Tem certeza? Isso não pode ser desfeito. Se não fez o backup, cancele e faça agora.')) return;
-    const id = U.S.perfil; localStorage.removeItem(CHAVE(id)); novoEstado(id); salva(); setTimeout(() => { passo = 1; location.hash = '#' + id + '/1'; telaCliente(); }, 300);
+    const id = U.S.perfil; novoEstado(id); await gravar(); passo = 1; location.hash = '#' + id + '/1'; telaCliente();
   }
+  // exemplo fictício: fica só na memória da tela, nunca é gravado
   function carregaExemplo(id) {
-    const S0 = lerResumo(id);
-    if (S0 && (S0.meta.negocio || progresso(S0) > 0) && !S0.meta.exemplo && !confirm('Já existem dados deste cliente. Carregar o exemplo vai SUBSTITUIR tudo. Continuar?')) return;
-    const S = novoEstado(id), ex = P[id].exemplo();
-    Object.keys(ex).forEach(k => { S[k] = (S[k] && typeof S[k] === 'object' && !Array.isArray(S[k]) && ex[k] && typeof ex[k] === 'object' && !Array.isArray(ex[k])) ? Object.assign(S[k], ex[k]) : ex[k]; });
-    S.meta.exemplo = true;
-    localStorage.setItem(CHAVE(id), JSON.stringify(S));
-    location.hash = '#' + id + '/1'; if (location.hash === '#' + id + '/1') rota();
+    const S = novoEstado(id); mescla(S, P[id].exemplo()); S.meta.exemplo = true; U.S = S;
+    location.hash = '#' + id + '/1'; rota();
   }
 
   /* ---------------- Eventos (um só ouvinte para a página toda) ---------------- */
   document.addEventListener('input', e => {
     const el = e.target;
-    if (el.dataset.home) { // nome do negócio/responsável na tela inicial
-      const id = el.dataset.home; let S = lerResumo(id); if (!S) { S = novoEstado(id); }
-      S.meta[el.dataset.c] = el.value; localStorage.setItem(CHAVE(id), JSON.stringify(S)); U.S = null; return;
-    }
     const k = el.dataset.k; if (!k || !U.S) return;
     let v;
     if (el.dataset.t === 'b') v = el.checked;
@@ -470,7 +532,8 @@
     if (d.limpaEx) { limpar(true); return; }
     if (d.go !== undefined) { ir(+d.go); return; }
     if (b.parentElement && b.parentElement.id === 'menu') { ir(+d.n); return; }
-    if (b.id === 'bkTodos') { exportarTodos(); return; }
+    if (b.id === 'btnEntrar') { tentaEntrar(d.id); return; }
+    if (d.bloquear) { bloquear(); return; }
     if (b.id === 'impBtn') { $('#arqImp').click(); return; }
     if (d.ferr) { ({ bk: exportar, imp: () => $('#arqImp').click(), print: imprimir, zap, limpa: () => limpar(false) })[d.ferr](); return; }
     if (d.a === 'push') { const L = U.get(d.p); if (!Array.isArray(L)) U.set(d.p, []); U.get(d.p).push(JSON.parse(d.v)); salva(); renderPasso(true); }
@@ -478,6 +541,7 @@
     else if (d.a === 'fn') { if (U.fns[d.f]) { const r = U.fns[d.f](d, b); salva(); if (r === false) calcula(); else renderPasso(true); } }
   });
 
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'senha') { const b = $('#btnEntrar'); if (b) b.click(); } });
   document.addEventListener('DOMContentLoaded', () => { rota(); });
   U.recalc = calcula; window.PE = { rota, resumoHtml, novoEstado };
 })();

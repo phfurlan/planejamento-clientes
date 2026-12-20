@@ -1,0 +1,3 @@
+/* dados criptografados — só abrem com a senha do cliente */
+window.PRE = window.PRE || {};
+window.PRE['agencia-viagens'] = {"v":1,"iter":250000,"salt":"e8ijjIg7lPIcHHvVRAH2pA==","iv":"yUmJ9PHcvHGOOJkq","ct":"5pAB182Ph9H68YELENO7CEhcW4ao2ClxR0U76vFQRpXAsKJAYDlbD4EsdN3k8zFpZH+emqHgr1N/g4CTY/MegbSt/IYVsaQzF62E8JzO1YWgWOTUyz9Lxgj7waE4NH8rTY82ImEBCdk8ofCeGL+RZc7l8KkbSJv7+FbqfIQBqpolAap5XoWuxom6VuqNL6zseI1vDW9WE75XmwKSgEwFv8SBTpVn358Zf2DA1O9mIS2baJ9MbywpjYBR5j3QdArLa0N1S1MUJjqDY/JNR4lSHTPSFR9uF23alauFv0d2SF4Bd7DOPksFNeQHMTLF+4wzCi5PAtOekSU/gieK/pHSJ1NAiI4/fG1TDsLcuzg/+WT4AWLFDtQB7ivBlMEYLj9dlWMpvEAnvyLJnWOkn+igdRJAZ2svHP5s+akThnNxM+1mDOrT15jJZQd5oFKQ9yT6isA="};

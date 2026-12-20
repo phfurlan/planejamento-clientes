@@ -1,0 +1,3 @@
+/* dados criptografados — só abrem com a senha do cliente */
+window.PRE = window.PRE || {};
+window.PRE['studio-personal'] = {"v":1,"iter":250000,"salt":"j0wV1fSKVDYE3bVMZuZbuw==","iv":"6yWo0K95qWKlydEa","ct":"71l3DBhxI8Sc522oN4pM7vmlCt6R2AwjPYiXss4KMKSyTsRi8z7O8dm7qL/TaBBX5Q+p90wKcg4UXCKt3AlAdPI/iSiQtuudeWH2mipoZU78Ejc/piWU9gagZkAbVKwNwigNtAnJvWxQsaV2xqJJrVC53PKV3DQJFmGvZ9MV+v0T64FqAebg9xCUupMigrV4LN+Zbg3TrueiziIQAxh/KvkSGIainejAl+Vm68KxLF3ULtY/D7OZBHgP4Qx8FbKQTXmO+apsDdjNHp3lpDvgxARVvORR86d49ZUFCHX7zk8IndZocpqssSvQUTgJqB/nvQxGK1ZbXC5twySv/DLMeEVFptiJVdoK8LsgVcYRIIJLTU/MBXJGrx/DCyAwe9UHtuBVaYRJp5n//mIRMIH5qbhoG9JuxTeqrc+0FaGTjgu77k/6r5Li/gINBocZZVu6SB779BcnGgHPZpG7eAJ4"};

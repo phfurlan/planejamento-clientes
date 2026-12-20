@@ -1,0 +1,3 @@
+/* dados criptografados — só abrem com a senha do cliente */
+window.PRE = window.PRE || {};
+window.PRE['lanchonete'] = {"v":1,"iter":250000,"salt":"6BvIGmovrDlEj7zpD3B09A==","iv":"0YC5EWU7k/fDSX8o","ct":"1axd3MdTtArJ/Th+BDiG1w3Wvp3WKJaa6EwYUsaa07yTVyQF8uzrgZWrB2OvW2v2+HMunSM641SYr9pAnIDOLTTveBBfoeZaorfKzSZj9u08JLHzcOleWk3P1ZbmRlx3jJM16vPIVvsj26hylmdqYAKdElIEpL5UbII8b4SiBtofbJUTuZrUJYiR8RRju21fSGphBnC8oYkQMA+Bj623gSVOsbR3jGLT7JzuSQqVeMeMQCXkCqxXr0PcvKZljKUKBuonJ/d4ZWy6itasYfdna2Yj+lFmo0eW53A1Vd9dn4rTNdVp7WGZSm4dWDOYEVstFKhJ0+E2llcxYyb34M7YvLXZDiGVIqqjOZMgjuJ1iq7/Y2srzMlWkHgH+jxrsM5lDO+Cz2yf1crOw65B6qdGV1ku7WZ18JyRA/Ki4DnqJF7XeiLcooUnypIHylvjRSPLyaRGwbO7gdj8WGg9kGI8uPTqQaU9iOTAc56XuohB9U65TjPkXlkeylDkmjg="};
