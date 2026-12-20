@@ -36,6 +36,22 @@
       const pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, key, unb64(env.ct));
       return JSON.parse(dec.decode(pt));
     },
+    // v2: os dados são cifrados com uma chave aleatória (DK); a DK fica guardada "trancada"
+    // por cada senha (a do cliente e a do administrador). Qualquer uma das senhas abre.
+    async abrirDK(env, senha) {
+      for (const w of (env.wraps || [])) {
+        try {
+          const k = await SEG.derivar(senha, w.salt, env.iter);
+          const raw = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(w.iv) }, k, unb64(w.ct));
+          return await SEG.importaChave(b64(raw));
+        } catch (e) { /* tenta a próxima senha */ }
+      }
+      throw new Error('senha');
+    },
+    async cifrarDK(obj, dk, wraps, iter) {
+      const e = await SEG.cifrar(obj, dk, '', iter);
+      return { v: 2, iter: iter || ITER, wraps, iv: e.iv, ct: e.ct };
+    },
     async exportaChave(key) { return b64(await subtle.exportKey('raw', key)); },
     importaChave(k) { return subtle.importKey('raw', unb64(k), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']); }
   };

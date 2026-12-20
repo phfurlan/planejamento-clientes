@@ -39,49 +39,49 @@
       S[k] = (S[k] && typeof S[k] === 'object' && !Array.isArray(S[k]) && ex[k] && typeof ex[k] === 'object' && !Array.isArray(ex[k])) ? Object.assign(S[k], ex[k]) : ex[k];
     });
   }
+  function envLocal(id) { try { return JSON.parse(localStorage.getItem(CHAVE(id))); } catch (e) { return null; } }
   async function carregaChave(id) {
     if (ativo && ativo.id === id) return ativo;
     try {
-      const r = JSON.parse(sessionStorage.getItem('pe-key:' + id) || 'null');
-      if (r) return { id, key: await SEG.importaChave(r.k), salt: r.salt, iter: r.iter };
+      const r = JSON.parse(sessionStorage.getItem('pe-key:' + id) || 'null'), env = envLocal(id);
+      if (r && env && env.wraps) return { id, key: await SEG.importaChave(r.k), wraps: env.wraps, iter: env.iter };
     } catch (e) { /* sem chave guardada */ }
     return null;
   }
   async function guardaChave(c) {
-    sessionStorage.setItem('pe-key:' + c.id, JSON.stringify({ k: await SEG.exportaChave(c.key), salt: c.salt, iter: c.iter }));
+    sessionStorage.setItem('pe-key:' + c.id, JSON.stringify({ k: await SEG.exportaChave(c.key) }));
     ativo = c;
   }
   // abre os dados do cliente com a chave desta aba (sem pedir senha de novo)
   async function abrir(id) {
     const c = await carregaChave(id); if (!c) return false;
-    try {
-      const env = JSON.parse(localStorage.getItem(CHAVE(id)));
-      U.S = await SEG.decifrar(env, c.key); ativo = c; return true;
-    } catch (e) { sessionStorage.removeItem('pe-key:' + id); return false; }
+    try { U.S = await SEG.decifrar(envLocal(id), c.key); ativo = c; return true; }
+    catch (e) { sessionStorage.removeItem('pe-key:' + id); return false; }
   }
-  // confere a senha; na 1ª vez abre os dados que já vieram prontos no site (criptografados)
+  // confere a senha (do cliente OU do administrador); na 1ª vez abre os dados prontos do site (criptografados)
   async function entrar(id, senha) {
     if (!SEG.disponivel) return 'Este navegador não permite a proteção por senha. Abra pelo endereço https do site.';
-    let local = null; try { local = JSON.parse(localStorage.getItem(CHAVE(id))); } catch (e) { local = null; }
+    const local = envLocal(id), pre = window.PRE && window.PRE[id];
     try {
       let S, c;
-      if (local && local.ct) {
-        const key = await SEG.derivar(senha, local.salt, local.iter);
-        S = await SEG.decifrar(local, key); c = { id, key, salt: local.salt, iter: local.iter };
+      if (local && local.wraps) {
+        const dk = await SEG.abrirDK(local, senha);
+        S = await SEG.decifrar(local, dk); c = { id, key: dk, wraps: local.wraps, iter: local.iter };
       } else {
-        const pre = window.PRE && window.PRE[id];
         if (!pre) return 'Este cliente não tem dados carregados neste site.';
-        const key = await SEG.derivar(senha, pre.salt, pre.iter);
-        const pronto = await SEG.decifrar(pre, key); c = { id, key, salt: pre.salt, iter: pre.iter };
-        S = novoEstado(id); mescla(S, pronto);
-        if (local && local.perfil && local.meta && !local.meta.exemplo) S = local; // dados antigos sem senha: mantém e passa a proteger
+        const dk = await SEG.abrirDK(pre, senha);
+        c = { id, key: dk, wraps: pre.wraps, iter: pre.iter };
+        if (local && local.ct && local.salt) { // formato antigo (1ª versão): mantém os dados do aparelho
+          try { S = await SEG.decifrar(local, await SEG.derivar(senha, local.salt, local.iter)); } catch (e) { S = null; }
+        } else if (local && local.perfil && local.meta && !local.meta.exemplo) S = local; // dados sem senha: passa a proteger
+        if (!S) { S = novoEstado(id); mescla(S, await SEG.decifrar(pre, dk)); }
       }
       U.S = S; await guardaChave(c); await gravar(); return null;
     } catch (e) { return 'Senha incorreta.'; }
   }
   async function gravar() {
     if (!U.S || !ativo || ativo.id !== U.S.perfil || U.S.meta.exemplo) return;
-    localStorage.setItem(CHAVE(U.S.perfil), JSON.stringify(await SEG.cifrar(U.S, ativo.key, ativo.salt, ativo.iter)));
+    localStorage.setItem(CHAVE(U.S.perfil), JSON.stringify(await SEG.cifrarDK(U.S, ativo.key, ativo.wraps, ativo.iter)));
   }
   function salva() {
     if (!U.S) return;
@@ -157,15 +157,18 @@
     }).join('');
     $('#app').innerHTML = `<header class="topo"><div class="topo-in"><div class="titulo">Planejamento Estratégico · Sebrae-SP</div></div></header>
       <main class="inicio"><h1>Escolha o cliente</h1>
-      <p class="privacidade">🔒 <b>Cada cliente tem sua senha e os dados ficam só neste aparelho, criptografados.</b> Faça o backup ao final de cada encontro.</p>
+      <p class="privacidade">🔒 <b>Cada cliente tem sua senha (e há uma senha de administrador). Os dados ficam só neste aparelho, criptografados.</b> Faça o backup ao final de cada encontro.</p>
       <div class="cards">${cards}</div>
       <details class="sugest"><summary>Ver exemplo fictício (demonstração — não salva nada)</summary><div class="card-btns">${ORDEM.map(id => `<button class="btn sec" data-exemplo="${id}">${P[id].icone} ${esc(P[id].nome)}</button>`).join('')}</div></details>
+      <details class="sugest"><summary>🔑 Acesso do administrador (libera todos os clientes)</summary>
+        <div class="campo" style="max-width:420px"><label for="senhaAdm">Senha de administrador</label><input id="senhaAdm" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="card-btns"><button class="btn" id="btnAdm">Liberar todos</button></div><p id="msgAdm" class="msg-info" hidden></p></details>
       <div class="ferr"><button class="btn sec" id="impBtn">⬆ Importar backup</button></div>
       <p class="rodape">Consultoria Sebrae “Alcance melhores resultados com planejamento estratégico” · Ourinhos e Fartura/SP · Consultor: Paulo Henrique Furlan (PHCommerce)</p></main>`;
     for (const id of ORDEM) { // mostra o % só dos clientes já abertos nesta aba
       if (!sessionStorage.getItem('pe-key:' + id)) continue;
       try {
-        const c = await carregaChave(id); const S = await SEG.decifrar(JSON.parse(localStorage.getItem(CHAVE(id))), c.key); const pr = progresso(S);
+        const c = await carregaChave(id); const S = await SEG.decifrar(envLocal(id), c.key); const pr = progresso(S);
         const a = $('#pg_' + id), b = $('#pt_' + id); if (a && b) { a.style.width = pr + '%'; b.textContent = '🔓 Aberto · ' + pr + '% preenchido'; }
       } catch (e) { /* ignora */ }
     }
@@ -181,6 +184,13 @@
         <p id="msgSenha" class="msg-alerta" hidden></p>
       </article></main>`;
     const i = $('#senha'); if (i) i.focus();
+  }
+  async function liberaTodos() {
+    const i = $('#senhaAdm'), m = $('#msgAdm'), b = $('#btnAdm'); if (!i || !i.value) return;
+    b.disabled = true; m.hidden = false; m.className = 'msg-info'; m.textContent = 'Verificando…';
+    let n = 0; for (const id of ORDEM) { if (!(await entrar(id, i.value))) n++; }
+    U.S = null; ativo = null;
+    if (n) { await telaInicio(); } else { b.disabled = false; m.className = 'msg-alerta'; m.textContent = 'Senha de administrador incorreta.'; }
   }
   async function tentaEntrar(id) {
     const i = $('#senha'), m = $('#msgSenha'), b = $('#btnEntrar'); if (!i) return;
@@ -456,7 +466,7 @@
   async function exportar() {
     const S = U.S;
     if (S.meta.exemplo || !ativo) { alert('O exemplo de demonstração não tem backup.'); return; }
-    const env = await SEG.cifrar(S, ativo.key, ativo.salt, ativo.iter);
+    const env = await SEG.cifrarDK(S, ativo.key, ativo.wraps, ativo.iter);
     baixa(`backup-${S.perfil}-${new Date().toISOString().slice(0, 10)}.json`, { app: 'pe-sebrae', versao: 2, perfil: S.perfil, enc: env });
   }
   function importar(arq) {
@@ -465,11 +475,11 @@
       try {
         const j = JSON.parse(rd.result);
         if (j.app !== 'pe-sebrae' || !j.enc || !P[j.perfil]) throw new Error('arquivo');
-        const senha = prompt('Digite a senha deste cliente para abrir o backup:'); if (!senha) return;
-        const key = await SEG.derivar(senha, j.enc.salt, j.enc.iter);
+        const senha = prompt('Digite a senha deste cliente (ou a de administrador) para abrir o backup:'); if (!senha) return;
+        const key = await SEG.abrirDK(j.enc, senha);
         const S = await SEG.decifrar(j.enc, key);
         if (localStorage.getItem(CHAVE(j.perfil)) && !confirm('Isto vai SUBSTITUIR os dados atuais deste cliente neste aparelho. Continuar?')) return;
-        U.S = S; await guardaChave({ id: j.perfil, key, salt: j.enc.salt, iter: j.enc.iter }); await gravar();
+        U.S = S; await guardaChave({ id: j.perfil, key, wraps: j.enc.wraps, iter: j.enc.iter }); await gravar();
         alert('Backup importado com sucesso!');
         location.hash = '#' + j.perfil + '/1'; rota();
       } catch (e) { alert('Não consegui abrir: senha incorreta, ou o arquivo não é um backup (com senha) deste site. Nada foi alterado.'); }
@@ -532,6 +542,7 @@
     if (d.limpaEx) { limpar(true); return; }
     if (d.go !== undefined) { ir(+d.go); return; }
     if (b.parentElement && b.parentElement.id === 'menu') { ir(+d.n); return; }
+    if (b.id === 'btnAdm') { liberaTodos(); return; }
     if (b.id === 'btnEntrar') { tentaEntrar(d.id); return; }
     if (d.bloquear) { bloquear(); return; }
     if (b.id === 'impBtn') { $('#arqImp').click(); return; }
@@ -541,7 +552,8 @@
     else if (d.a === 'fn') { if (U.fns[d.f]) { const r = U.fns[d.f](d, b); salva(); if (r === false) calcula(); else renderPasso(true); } }
   });
 
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'senha') { const b = $('#btnEntrar'); if (b) b.click(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'senha') { const b = $('#btnEntrar'); if (b) b.click(); }
+    if (e.key === 'Enter' && e.target.id === 'senhaAdm') { const b = $('#btnAdm'); if (b) b.click(); } });
   document.addEventListener('DOMContentLoaded', () => { rota(); });
   U.recalc = calcula; window.PE = { rota, resumoHtml, novoEstado };
 })();

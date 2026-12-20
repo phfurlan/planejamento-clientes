@@ -23,6 +23,7 @@ Dê dois cliques em `index.html`. Funciona no Chrome/Edge do notebook. No celula
 - Cada cliente abre só com a **sua senha**. Os dados ficam **criptografados** (AES-256) no navegador deste aparelho; nada é enviado a servidor.
 - Os dados iniciais (nome, responsável, endereço, necessidade) vêm **criptografados** dentro do site e só abrem com a senha do cliente. CPF, CNPJ, telefone e e-mail das ordens de serviço **não** foram colocados.
 - O botão **🔒 Bloquear** fecha o cliente; fechar a aba também. O **backup (.json)** também é criptografado e pede a senha para importar.
+- **Senha de administrador:** abre qualquer cliente (na tela inicial, “🔑 Acesso do administrador” libera todos de uma vez). Fica só em `dados-privados/senhas.json`.
 - **Não existe “esqueci a senha”**: sem a senha os dados não abrem. Guarde as senhas em lugar seguro.
 - Os dados prontos e as senhas ficam na pasta `dados-privados/` (fora do GitHub). Para alterar: edite o `.json` do cliente e rode `node ferramentas/gerar-dados.js`, depois publique.
 - Se trocar de aparelho ou limpar o navegador, use o backup. O “exemplo fictício” da tela inicial não grava nada.

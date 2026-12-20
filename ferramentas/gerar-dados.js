@@ -10,15 +10,24 @@ const senhaNova = () => [0, 1, 2].map(() => Array.from(crypto.randomBytes(4), x 
 const arq = path.join(priv, 'senhas.json');
 const senhas = fs.existsSync(arq) ? JSON.parse(fs.readFileSync(arq, 'utf8')) : {};
 (async () => {
+  if (!senhas.admin) senhas.admin = senhaNova();
   for (const f of fs.readdirSync(priv).filter(n => n.endsWith('.json') && n !== 'senhas.json')) {
     const id = f.replace('.json', '');
     if (!senhas[id]) senhas[id] = senhaNova();
     const dados = fs.readFileSync(path.join(priv, f), 'utf8');
-    const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
-    const m = await crypto.webcrypto.subtle.importKey('raw', Buffer.from(senhas[id]), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.webcrypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, m, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-    const ct = await crypto.webcrypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, Buffer.from(JSON.stringify(JSON.parse(dados))));
-    const env = { v: 1, iter: ITER, salt: b64(salt), iv: b64(iv), ct: b64(ct) };
+    const subtle = crypto.webcrypto.subtle;
+    const dk = crypto.randomBytes(32);                      // chave que cifra os dados
+    const dkKey = await subtle.importKey('raw', dk, 'AES-GCM', false, ['encrypt']);
+    const iv = crypto.randomBytes(12);
+    const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, dkKey, Buffer.from(JSON.stringify(JSON.parse(dados))));
+    const wraps = [];
+    for (const [tipo, senha] of [['cliente', senhas[id]], ['admin', senhas.admin]]) { // a DK trancada por cada senha
+      const salt = crypto.randomBytes(16), wiv = crypto.randomBytes(12);
+      const m = await subtle.importKey('raw', Buffer.from(senha), 'PBKDF2', false, ['deriveKey']);
+      const k = await subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, m, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+      wraps.push({ tipo, salt: b64(salt), iv: b64(wiv), ct: b64(await subtle.encrypt({ name: 'AES-GCM', iv: wiv }, k, dk)) });
+    }
+    const env = { v: 2, iter: ITER, wraps, iv: b64(iv), ct: b64(ct) };
     fs.writeFileSync(path.join(raiz, 'js', 'dados', id + '.js'), `/* dados criptografados — só abrem com a senha do cliente */\nwindow.PRE = window.PRE || {};\nwindow.PRE['${id}'] = ${JSON.stringify(env)};\n`);
     console.log('gerado:', id);
   }
